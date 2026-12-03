@@ -28,6 +28,10 @@ COPY --from=dependencias --chown=suma:nodejs /app/node_modules ./node_modules
 # Copiar código fuente.
 COPY --chown=suma:nodejs package.json ./
 COPY --chown=suma:nodejs src/ ./src/
+# Migraciones versionadas: permiten ejecutar `node scripts/migrar.js` desde la imagen
+# (por ejemplo como Cloud Run Job antes de desplegar una nueva revisión).
+COPY --chown=suma:nodejs migraciones/ ./migraciones/
+COPY --chown=suma:nodejs scripts/migrar.js ./scripts/migrar.js
 
 # Cambiar a usuario no-root.
 USER suma

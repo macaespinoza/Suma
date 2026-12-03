@@ -1,6 +1,6 @@
 // =============================================================================
 // SUMA — Validación de RUT Chileno (Módulo 11) en JavaScript
-// Mirror de la función PL/pgSQL validar_rut() definida en init.sql.
+// Mirror de la función PL/pgSQL validar_rut() (backend/migraciones/0001_esquema_inicial.sql).
 // Se usa tanto en el backend (pre-validación) como potencialmente en el frontend.
 // =============================================================================
 

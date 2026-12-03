@@ -43,3 +43,34 @@ Cualquier agente o desarrollador trabajando en esta base de código debe respeta
 * **Agrupación Territorial:** En Arica es común que los condominios se dividan en múltiples edificios, torres o bloques pequeños. La base de datos y la UI deben reflejar y soportar esta distribución (`bloque_edificio`).
 * **Ley de Copropiedad N° 21.442:** El cálculo y distribución de los gastos comunes (alícuota) se rige bajo la Ley N° 21.442. El sistema permite la asignación de metros cuadrados (`metros_cuadrados`) a cada unidad y cuenta con un algoritmo de prorrateo que calcula automáticamente las alícuotas correspondientes, compensando el redondeo decimal en la última unidad para asegurar que la suma de alícuotas sea exactamente `1.0000` (100%).
 * **Idioma:** El código, variables, comentarios y esquema de base de datos están escritos íntegramente en Español.
+---
+
+## 🧪 Base de Datos, Tests y CI
+
+### Migraciones versionadas
+El esquema vive en `backend/migraciones/NNNN_descripcion.sql` y se aplica en orden con:
+
+```bash
+cd backend
+npm run migrar          # aplica las pendientes (cada una en su transacción)
+npm run migrar:estado   # muestra aplicadas y pendientes
+```
+
+- `0001_esquema_inicial.sql` es el antiguo `scripts/init.sql` (ya incluía las migraciones de fichas y m²).
+- **Nunca edites una migración ya aplicada**: crea la siguiente (`0004_...sql`). El ejecutor guarda un checksum y se detiene si un archivo aplicado cambió.
+- **Base de datos existente** (creada a mano antes de este sistema): ejecutar una sola vez `npm run migrar -- --baseline 0001` y luego `npm run migrar`.
+- Datos de prueba: `psql ... -f scripts/seed.sql` después de migrar.
+
+### Tests
+```bash
+cd backend
+npm run test:unitarios      # RUT Módulo 11 (no requiere base de datos)
+npm run test:integracion    # alícuotas, prorrateo, validar_rut() SQL, migraciones
+```
+Los tests de integración usan las variables `DB_*` contra una base PostgreSQL con las migraciones aplicadas. Sin `DB_NAME` se omiten.
+
+### Contrato de la API
+La especificación única es `specs/openapi.yaml`. `npm run openapi:rutas` verifica que cada ruta de `backend/src/rutas` esté documentada; las operaciones diseñadas pero no implementadas se marcan con `x-estado: planificado`.
+
+### CI (GitHub Actions)
+`.github/workflows/ci.yml` corre en cada PR: migra un PostgreSQL 16 vacío (dos veces, para comprobar idempotencia), carga `seed.sql`, ejecuta los tests y valida el contrato OpenAPI.
