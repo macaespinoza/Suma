@@ -8,6 +8,8 @@
 **Base de Datos:** PostgreSQL (Cloud SQL)
 **Metodología:** Spec-Driven Development (SDD)
 
+> **Contrato formal:** la especificación OpenAPI vigente es [`specs/openapi.yaml`](openapi.yaml) (unifica los antiguos `docs/openapi.yaml`, `docs/api/openapi.yaml` y `specs/portal-administrativo-api.yaml`). Este documento es la explicación en prosa; si difieren, manda el YAML.
+
 ---
 
 ## 1. Prefacio y Convenciones

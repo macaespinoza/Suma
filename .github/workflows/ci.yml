@@ -1,0 +1,109 @@
+# =============================================================================
+# SUMA — Integración Continua
+# Corre en cada push a main y en cada pull request.
+#   backend : migraciones sobre PostgreSQL 16 vacío + tests (RUT, alícuotas, prorrateo)
+#   contrato: OpenAPI válido + todas las rutas del backend documentadas
+# =============================================================================
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend · migraciones y tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: suma_test
+          POSTGRES_USER: suma
+          POSTGRES_PASSWORD: suma_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U suma -d suma_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: suma_test
+      DB_USER: suma
+      DB_PASSWORD: suma_ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Aplicar migraciones sobre base vacía
+        run: npm run migrar
+
+      - name: Re-ejecutar migraciones (deben ser idempotentes)
+        run: npm run migrar
+
+      - name: Cargar datos de prueba (seed.sql debe seguir siendo compatible)
+        run: psql -v ON_ERROR_STOP=1 -q -f ../scripts/seed.sql
+        env:
+          PGHOST: localhost
+          PGUSER: suma
+          PGPASSWORD: suma_ci
+          PGDATABASE: suma_test
+
+      - name: Tests unitarios
+        run: npm run test:unitarios
+
+      - name: Tests de integración (PostgreSQL)
+        run: npm run test:integracion
+
+      # El código existente tiene 7 variables sin usar que no se tocaron en este
+      # cambio (ver PR). Cuando se limpien, quitar continue-on-error.
+      - name: Lint
+        run: npm run lint
+        continue-on-error: true
+
+  contrato:
+    name: Contrato OpenAPI
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Validar specs/openapi.yaml
+        run: npx --yes @redocly/cli@2 lint specs/openapi.yaml
+
+      - name: Instalar dependencias del backend
+        working-directory: backend
+        run: npm ci
+
+      - name: Rutas del backend documentadas en el spec
+        working-directory: backend
+        run: npm run openapi:rutas

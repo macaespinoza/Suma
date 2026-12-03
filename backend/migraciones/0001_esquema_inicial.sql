@@ -1,6 +1,10 @@
 -- =============================================================================
 -- SUMA - Plataforma PropTech y de Cohesión Comunitaria
--- Script de Migración Inicial (init.sql)
+-- Migración 0001: Esquema inicial (baseline)
+-- Origen: scripts/init.sql (incluye migraciones 01_fichas y 002_metros_cuadrados).
+-- Cambio respecto del original: la tabla Usuarios se crea ANTES de Titulares_Unidad,
+-- porque Titulares_Unidad.usuario_id la referencia (el init.sql original fallaba en
+-- una base de datos vacía con 'relation "usuarios" does not exist').
 -- Motor: PostgreSQL (Google Cloud SQL)
 -- Autor: Antigravity (Arquitecto Cloud)
 -- Convención: Nombres de tablas, columnas y comentarios en Español.
@@ -211,6 +215,26 @@ CREATE TRIGGER trg_unidades_vecinales_updated_at
     FOR EACH ROW EXECUTE FUNCTION fn_actualizar_updated_at();
 
 
+-- Tabla: Usuarios
+-- Personas registradas en la plataforma. Vinculadas a Firebase Auth mediante firebase_uid.
+CREATE TABLE Usuarios (
+    id              UUID             PRIMARY KEY DEFAULT gen_random_uuid(),
+    firebase_uid    VARCHAR(128)     NOT NULL UNIQUE, -- UID de Firebase Authentication.
+    rut             dominio_rut      NOT NULL UNIQUE, -- RUT validado con Módulo 11.
+    nombre_completo VARCHAR(200)     NOT NULL,
+    email           VARCHAR(254)     NOT NULL UNIQUE,
+    telefono        VARCHAR(20),
+    rol             tipo_rol_usuario NOT NULL DEFAULT 'arrendatario',
+    deleted_at      TIMESTAMPTZ,     -- Eliminación lógica. NULL = activo.
+    created_at      TIMESTAMPTZ      NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ      NOT NULL DEFAULT NOW()
+);
+
+CREATE TRIGGER trg_usuarios_updated_at
+    BEFORE UPDATE ON Usuarios
+    FOR EACH ROW EXECUTE FUNCTION fn_actualizar_updated_at();
+
+
 -- Tabla: Titulares_Unidad
 -- Ficha administrativa para los residentes de una unidad. Permite registrarlos sin que tengan cuenta de usuario.
 CREATE TABLE Titulares_Unidad (
@@ -245,26 +269,6 @@ CREATE TABLE Vehiculos (
 
 CREATE TRIGGER trg_vehiculos_updated_at
     BEFORE UPDATE ON Vehiculos
-    FOR EACH ROW EXECUTE FUNCTION fn_actualizar_updated_at();
-
-
--- Tabla: Usuarios
--- Personas registradas en la plataforma. Vinculadas a Firebase Auth mediante firebase_uid.
-CREATE TABLE Usuarios (
-    id              UUID             PRIMARY KEY DEFAULT gen_random_uuid(),
-    firebase_uid    VARCHAR(128)     NOT NULL UNIQUE, -- UID de Firebase Authentication.
-    rut             dominio_rut      NOT NULL UNIQUE, -- RUT validado con Módulo 11.
-    nombre_completo VARCHAR(200)     NOT NULL,
-    email           VARCHAR(254)     NOT NULL UNIQUE,
-    telefono        VARCHAR(20),
-    rol             tipo_rol_usuario NOT NULL DEFAULT 'arrendatario',
-    deleted_at      TIMESTAMPTZ,     -- Eliminación lógica. NULL = activo.
-    created_at      TIMESTAMPTZ      NOT NULL DEFAULT NOW(),
-    updated_at      TIMESTAMPTZ      NOT NULL DEFAULT NOW()
-);
-
-CREATE TRIGGER trg_usuarios_updated_at
-    BEFORE UPDATE ON Usuarios
     FOR EACH ROW EXECUTE FUNCTION fn_actualizar_updated_at();
 
 

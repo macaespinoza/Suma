@@ -23,9 +23,9 @@ services:
     volumes:
       # Persistencia de datos entre reinicios.
       - suma_pg_datos:/var/lib/postgresql/data
-      # Ejecución automática de scripts SQL al inicializar.
-      - ../init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
-      - ../scripts/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+      # El esquema ya no se crea con initdb: lo aplica el servicio api con
+      # las migraciones versionadas (backend/migraciones). Datos de prueba:
+      #   docker compose exec -T db psql -U suma -d suma_db < ../scripts/seed.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U suma -d suma_db"]
       interval: 10s
@@ -56,8 +56,9 @@ services:
     # En desarrollo, montamos el código fuente para hot-reload.
     volumes:
       - ../backend/src:/app/src:ro
-    # Sobreescribimos CMD para usar nodemon en desarrollo.
-    command: ["npx", "nodemon", "src/server.js"]
+      - ../backend/migraciones:/app/migraciones:ro
+    # Aplica migraciones pendientes y luego levanta nodemon para hot-reload.
+    command: ["sh", "-c", "node scripts/migrar.js && npx nodemon src/server.js"]
 
 volumes:
   suma_pg_datos:
