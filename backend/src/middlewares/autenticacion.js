@@ -1,88 +1,101 @@
 // =============================================================================
 // SUMA — Middleware de Autenticación (Firebase JWT)
-// Verifica el token Bearer de Firebase Authentication.
-// Adjunta el usuario decodificado a req.usuario para uso en controladores.
+// Verifica el token Bearer de Firebase Authentication y carga el usuario de
+// PostgreSQL junto con sus membresías por condominio.
 // =============================================================================
 
 import { authAdmin } from '../config/firebase.js';
+import * as usuariosRepo from '../repositorios/usuarios.repositorio.js';
+import * as membresiasRepo from '../repositorios/membresias.repositorio.js';
+
+const responder = (res, codigo, mensaje) => res.status(codigo).json({
+  exito: false,
+  error: { codigo, mensaje },
+});
 
 /**
- * Middleware que verifica el token JWT de Firebase.
- * Extrae el token del header Authorization: Bearer <token>.
+ * Modo de desarrollo local: el frontend en `next dev` usa un token simulado
+ * (ver frontend/src/lib/auth-mock.js). Solo se acepta si AUTH_DEV_BYPASS=true
+ * y NODE_ENV no es 'production'. El token se asocia al usuario cuyo
+ * firebase_uid está en AUTH_DEV_FIREBASE_UID.
+ */
+export const TOKEN_DEV = 'dev-mock-token-12345';
+
+export const bypassDevActivo = () =>
+  process.env.AUTH_DEV_BYPASS === 'true' && process.env.NODE_ENV !== 'production';
+
+const decodificarToken = async (token) => {
+  if (bypassDevActivo() && token === TOKEN_DEV) {
+    return {
+      uid: process.env.AUTH_DEV_FIREBASE_UID || 'firebase_uid_admin_001',
+      email: process.env.AUTH_DEV_EMAIL || 'maria.fernandez@email.cl',
+    };
+  }
+  return authAdmin.verifyIdToken(token);
+};
+
+/**
+ * Verifica el token de Firebase (header Authorization: Bearer <token>).
  *
- * Si es válido, adjunta a req.usuario:
- *   - uid: UID de Firebase
- *   - email: Email del usuario
- *   - (otros claims del token)
- *
- * @param {import('express').Request} req
- * @param {import('express').Response} res
- * @param {import('express').NextFunction} next
+ * Adjunta a la request:
+ *   - req.usuario:   claims del token ({ firebaseUid, email, ... }).
+ *   - req.usuarioBD: usuario de PostgreSQL con `membresias` y `es_superadmin`,
+ *                    o null si aún no completó su registro.
  */
 export const verificarAutenticacion = async (req, res, next) => {
+  const encabezadoAuth = req.headers.authorization;
+
+  if (!encabezadoAuth || !encabezadoAuth.startsWith('Bearer ')) {
+    return responder(res, 401, 'Token de autenticación no proporcionado.');
+  }
+
+  let tokenDecodificado;
   try {
-    const encabezadoAuth = req.headers.authorization;
-
-    if (!encabezadoAuth || !encabezadoAuth.startsWith('Bearer ')) {
-      return res.status(401).json({
-        exito: false,
-        error: {
-          codigo: 401,
-          mensaje: 'Token de autenticación no proporcionado.',
-        },
-      });
-    }
-
-    const token = encabezadoAuth.split('Bearer ')[1];
-    const tokenDecodificado = await authAdmin.verifyIdToken(token);
-
-    // Adjuntamos los datos del usuario al request para uso posterior.
-    req.usuario = {
-      firebaseUid: tokenDecodificado.uid,
-      email: tokenDecodificado.email,
-      ...tokenDecodificado,
-    };
-
-    next();
+    tokenDecodificado = await decodificarToken(encabezadoAuth.slice('Bearer '.length).trim());
   } catch (error) {
-    // Firebase lanza errores específicos para tokens inválidos o expirados.
-    const mensajeError = error.code === 'auth/id-token-expired'
+    const mensaje = error.code === 'auth/id-token-expired'
       ? 'Token expirado. Por favor, inicia sesión nuevamente.'
       : 'Token de autenticación inválido.';
+    return responder(res, 401, mensaje);
+  }
 
-    return res.status(401).json({
-      exito: false,
-      error: {
-        codigo: 401,
-        mensaje: mensajeError,
-      },
-    });
+  req.usuario = {
+    ...tokenDecodificado,
+    firebaseUid: tokenDecodificado.uid,
+    email: tokenDecodificado.email,
+  };
+
+  // Errores de base de datos se delegan al manejador global (500), no son 401.
+  try {
+    const usuarioBD = await usuariosRepo.obtenerPorFirebaseUid(tokenDecodificado.uid);
+    if (usuarioBD) {
+      usuarioBD.es_superadmin = usuarioBD.es_superadmin === true;
+      usuarioBD.membresias = await membresiasRepo.listarPorUsuario(usuarioBD.id);
+    }
+    req.usuarioBD = usuarioBD;
+    next();
+  } catch (error) {
+    next(error);
   }
 };
 
 /**
- * Middleware de autorización por rol.
+ * Exige que el usuario autenticado tenga registro en PostgreSQL.
  * Debe usarse DESPUÉS de verificarAutenticacion.
- * Verifica que el usuario tenga uno de los roles permitidos.
- *
- * Uso: router.get('/ruta', verificarAutenticacion, verificarRol('admin', 'propietario'), controlador)
- *
- * @param  {...string} rolesPermitidos - Roles que pueden acceder al recurso.
- * @returns {import('express').RequestHandler}
  */
-export const verificarRol = (...rolesPermitidos) => {
-  return (req, res, next) => {
-    // El rol del usuario se obtiene de la base de datos, no del token.
-    // Open Code deberá completar esta lógica consultando la tabla Usuarios.
-    if (!req.usuarioBD || !rolesPermitidos.includes(req.usuarioBD.rol)) {
-      return res.status(403).json({
-        exito: false,
-        error: {
-          codigo: 403,
-          mensaje: 'No tienes permisos para acceder a este recurso.',
-        },
-      });
-    }
-    next();
-  };
+export const exigirUsuarioRegistrado = (req, res, next) => {
+  if (!req.usuarioBD) {
+    return responder(res, 403, 'Debes completar tu registro antes de usar la plataforma.');
+  }
+  next();
+};
+
+/**
+ * Solo operadores de la plataforma (Usuarios.es_superadmin).
+ */
+export const exigirSuperadmin = (req, res, next) => {
+  if (!req.usuarioBD?.es_superadmin) {
+    return responder(res, 403, 'No tienes permisos para acceder a este recurso.');
+  }
+  next();
 };

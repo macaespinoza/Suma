@@ -6,6 +6,19 @@
 
 import 'dotenv/config';
 import app from './app.js';
+import { validarEntorno } from './config/validarEntorno.js';
+import { bypassDevActivo } from './middlewares/autenticacion.js';
+
+try {
+  validarEntorno();
+} catch (error) {
+  console.error(`❌ ${error.message}`);
+  process.exit(1);
+}
+
+if (bypassDevActivo()) {
+  console.warn('⚠️  AUTH_DEV_BYPASS activo: se acepta el token simulado del frontend (solo desarrollo).');
+}
 
 const PUERTO = process.env.PORT || 3001;
 
