@@ -100,9 +100,6 @@ export const esquemaActualizarUsuario = Joi.object({
  * Endpoint: POST /api/v1/usuarios/verificar
  */
 export const esquemaVerificarUsuario = Joi.object({
-  firebase_uid: Joi.string()
-    .required()
-    .messages({
-      'any.required': 'El UID de Firebase es obligatorio.',
-    }),
+  // Opcional y solo informativo: el backend usa el UID del token verificado.
+  firebase_uid: Joi.string().optional(),
 });

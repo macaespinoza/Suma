@@ -11,17 +11,14 @@ import rutasGastos from './gastos.rutas.js';
 import rutasPagos from './pagos.rutas.js';
 import rutasDashboard from './dashboard.rutas.js';
 import rutasPasarelas from './pasarelas.rutas.js';
+import rutasWebhooks from './webhooks.rutas.js';
+import { verificarAutenticacion, exigirUsuarioRegistrado } from '../middlewares/autenticacion.js';
 
 const enrutador = Router();
 
-enrutador.use('/condominios', rutasCondominios);
-enrutador.use('/unidades', rutasUnidades);
-enrutador.use('/usuarios', rutasUsuarios);
-enrutador.use('/condominios', rutasGastos);
-enrutador.use('/condominios', rutasPagos);
-enrutador.use('/condominios', rutasDashboard);
-enrutador.use('/condominios', rutasPasarelas);
-
+// ---------------------------------------------------------------------------
+// Rutas públicas (sin token)
+// ---------------------------------------------------------------------------
 enrutador.get('/', (_req, res) => {
   res.json({
     exito: true,
@@ -37,5 +34,24 @@ enrutador.get('/', (_req, res) => {
     },
   });
 });
+
+enrutador.use('/condominios/webhooks', rutasWebhooks);
+
+// ---------------------------------------------------------------------------
+// Desde aquí todo exige token de Firebase válido.
+// ---------------------------------------------------------------------------
+enrutador.use(verificarAutenticacion);
+
+// /usuarios permite tokens de usuarios aún no registrados (flujo de registro).
+enrutador.use('/usuarios', rutasUsuarios);
+
+// El resto exige usuario registrado; cada ruta valida rol por condominio.
+enrutador.use(exigirUsuarioRegistrado);
+enrutador.use('/condominios', rutasCondominios);
+enrutador.use('/unidades', rutasUnidades);
+enrutador.use('/condominios', rutasGastos);
+enrutador.use('/condominios', rutasPagos);
+enrutador.use('/condominios', rutasDashboard);
+enrutador.use('/condominios', rutasPasarelas);
 
 export default enrutador;

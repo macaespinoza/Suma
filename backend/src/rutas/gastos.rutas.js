@@ -16,51 +16,62 @@ import {
   esquemaActualizarEstadoCobro
 } from '../validaciones/gastos.validacion.js';
 
+import { paramCobro, paramCondominio, paramGasto, soloAdmin } from '../middlewares/autorizacion.js';
+
 const router = Router();
 
-router.get('/:id/gastos', controlador.listar);
+// Aislamiento entre condominios: ver middlewares/autorizacion.js.
+router.param('id', paramCondominio);
+router.param('condominioId', paramCondominio);
+router.param('gastoId', paramGasto);
+router.param('cobroId', paramCobro);
 
-router.post('/:id/gastos', validar(esquemaCrearGasto, 'body'), controlador.crear);
+router.get('/:id/gastos', soloAdmin, controlador.listar);
 
-router.get('/:condominioId/gastos/:gastoId/liquidacion', controlador.generarLiquidacionPdf);
+router.post('/:id/gastos', soloAdmin, validar(esquemaCrearGasto, 'body'), controlador.crear);
 
-router.get('/:condominioId/gastos/:gastoId', controlador.obtenerDetalle);
+router.get('/:condominioId/gastos/:gastoId/liquidacion', soloAdmin, controlador.generarLiquidacionPdf);
 
-router.patch('/:condominioId/gastos/:gastoId', validar(esquemaActualizarGasto, 'body'), controlador.actualizar);
+router.get('/:condominioId/gastos/:gastoId', soloAdmin, controlador.obtenerDetalle);
 
-router.delete('/:condominioId/gastos/:gastoId', controlador.eliminar);
+router.patch('/:condominioId/gastos/:gastoId', soloAdmin, validar(esquemaActualizarGasto, 'body'), controlador.actualizar);
 
-router.post('/:condominioId/gastos/:gastoId/publicar', controlador.publicar);
+router.delete('/:condominioId/gastos/:gastoId', soloAdmin, controlador.eliminar);
 
-router.post('/:condominioId/gastos/:gastoId/despublicar', controlador.despublicar);
+router.post('/:condominioId/gastos/:gastoId/publicar', soloAdmin, controlador.publicar);
+
+router.post('/:condominioId/gastos/:gastoId/despublicar', soloAdmin, controlador.despublicar);
 
 router.post('/:condominioId/gastos/:gastoId/egresos/importar',
+  soloAdmin,
   upload.single('archivo'),
   importacionControlador.parsearYPreview
 );
 
 router.post('/:condominioId/gastos/:gastoId/egresos/importar/confirmar',
+  soloAdmin,
   importacionControlador.confirmarImportacion
 );
 
 router.post('/:condominioId/gastos/:gastoId/subir-respaldo',
+  soloAdmin,
   uploadRespaldo.single('archivo'),
   controlador.subirRespaldo
 );
 
-router.get('/:condominioId/gastos/:gastoId/egresos', controlador.listarEgresos);
+router.get('/:condominioId/gastos/:gastoId/egresos', soloAdmin, controlador.listarEgresos);
 
-router.post('/:condominioId/gastos/:gastoId/egresos', validar(esquemaAgregarEgreso, 'body'), controlador.agregarEgreso);
+router.post('/:condominioId/gastos/:gastoId/egresos', soloAdmin, validar(esquemaAgregarEgreso, 'body'), controlador.agregarEgreso);
 
-router.patch('/:condominioId/gastos/:gastoId/egresos/:egresoId', validar(esquemaAgregarEgreso, 'body'), controlador.actualizarEgreso);
+router.patch('/:condominioId/gastos/:gastoId/egresos/:egresoId', soloAdmin, validar(esquemaAgregarEgreso, 'body'), controlador.actualizarEgreso);
 
-router.delete('/:condominioId/gastos/:gastoId/egresos/:egresoId', controlador.eliminarEgreso);
+router.delete('/:condominioId/gastos/:gastoId/egresos/:egresoId', soloAdmin, controlador.eliminarEgreso);
 
-router.get('/:condominioId/gastos/:gastoId/cobros', controlador.listarCobros);
+router.get('/:condominioId/gastos/:gastoId/cobros', soloAdmin, controlador.listarCobros);
 
 
-router.get('/:condominioId/cobros/:cobroId', controlador.obtenerDetalleCobro);
+router.get('/:condominioId/cobros/:cobroId', soloAdmin, controlador.obtenerDetalleCobro);
 
-router.patch('/:condominioId/cobros/:cobroId/estado', validar(esquemaActualizarEstadoCobro, 'body'), controlador.actualizarEstadoCobro);
+router.patch('/:condominioId/cobros/:cobroId/estado', soloAdmin, validar(esquemaActualizarEstadoCobro, 'body'), controlador.actualizarEstadoCobro);
 
 export default router;

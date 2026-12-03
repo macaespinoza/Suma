@@ -3,6 +3,7 @@
 // Capa de lógica de negocio.
 // =============================================================================
 
+import * as membresiasRepo from '../repositorios/membresias.repositorio.js';
 import * as repositorio from '../repositorios/usuarios.repositorio.js';
 import { ErrorApp } from '../middlewares/errores.js';
 import { validarRut, formatearRut } from '../utilidades/rut.js';
@@ -83,4 +84,12 @@ export const eliminar = async (id) => {
  */
 export const verificarPorFirebaseUid = async (firebaseUid) => {
   return await repositorio.obtenerPorFirebaseUid(firebaseUid);
+};
+
+/**
+ * Lista los usuarios que pertenecen a alguno de los condominios indicados.
+ * @param {string[]} condominioIds
+ */
+export const listarPorCondominios = async (condominioIds) => {
+  return await membresiasRepo.listarUsuariosDeCondominios(condominioIds);
 };

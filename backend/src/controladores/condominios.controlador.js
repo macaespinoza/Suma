@@ -8,12 +8,18 @@ import { respuestaExitosa, respuestaCreado, respuestaSinContenido } from '../uti
 
 /**
  * GET /api/v1/condominios
- * Lista todos los condominios activos.
+ * Lista los condominios activos visibles para el usuario (todos si es superadmin).
  */
 export const listar = async (req, res, next) => {
   try {
     const condominios = await servicio.listarTodos();
-    return respuestaExitosa(res, condominios);
+    const { usuarioBD } = req;
+    if (usuarioBD?.es_superadmin) {
+      return respuestaExitosa(res, condominios);
+    }
+    // Aislamiento: cada usuario solo ve los condominios donde es miembro.
+    const propios = new Set((usuarioBD?.membresias || []).map((m) => m.condominio_id));
+    return respuestaExitosa(res, condominios.filter((c) => propios.has(c.id)));
   } catch (error) {
     next(error);
   }

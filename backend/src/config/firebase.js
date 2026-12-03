@@ -26,8 +26,10 @@ if (process.env.NODE_ENV === 'production') {
   credencial = undefined;
 }
 
+// Sin credenciales se omite la propiedad: verifyIdToken solo necesita projectId
+// (descarga las claves públicas de Google). Pasar `credential: undefined` hace fallar initializeApp.
 const appFirebase = initializeApp({
-  credential: credencial,
+  ...(credencial ? { credential: credencial } : {}),
   projectId: process.env.FIREBASE_PROJECT_ID,
 });
 

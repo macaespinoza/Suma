@@ -12,7 +12,10 @@ import { respuestaExitosa, respuestaCreado, respuestaSinContenido } from '../uti
  */
 export const listar = async (req, res, next) => {
   try {
-    const usuarios = await servicio.listarTodos();
+    // req.condominiosVisibles lo fija autorizarListarUsuarios (null = todos).
+    const usuarios = req.condominiosVisibles
+      ? await servicio.listarPorCondominios(req.condominiosVisibles)
+      : await servicio.listarTodos();
     return respuestaExitosa(res, usuarios);
   } catch (error) {
     next(error);
@@ -78,8 +81,8 @@ export const eliminar = async (req, res, next) => {
  */
 export const verificar = async (req, res, next) => {
   try {
-    const { firebase_uid } = req.body;
-    const usuario = await servicio.verificarPorFirebaseUid(firebase_uid);
+    // Se usa el UID del token verificado, nunca el enviado en el body.
+    const usuario = await servicio.verificarPorFirebaseUid(req.usuario.firebaseUid);
     return respuestaExitosa(res, {
       registrado: !!usuario,
       usuario,

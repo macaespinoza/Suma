@@ -42,7 +42,7 @@ export const obtenerPorId = async (id) => {
  */
 export const obtenerPorFirebaseUid = async (firebaseUid) => {
   const { rows } = await consultar(
-    `SELECT id, firebase_uid, rut, nombre_completo, email, telefono, rol, created_at, updated_at
+    `SELECT id, firebase_uid, rut, nombre_completo, email, telefono, rol, es_superadmin, created_at, updated_at
      FROM Usuarios
      WHERE firebase_uid = $1 AND deleted_at IS NULL`,
     [firebaseUid]

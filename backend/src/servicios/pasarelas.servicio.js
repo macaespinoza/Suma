@@ -6,6 +6,7 @@
 import * as pasarelasRepo from '../repositorios/pasarelas.repositorio.js';
 import * as unidadesRepo from '../repositorios/condominios.repositorio.js';
 import { ErrorApp } from '../middlewares/errores.js';
+import { cifrar } from '../utilidades/cifrado.js';
 
 const PASARELAS_VALIDAS = ['flow', 'fintoc', 'mercado_pago'];
 
@@ -41,8 +42,8 @@ export const guardarCredenciales = async (condominioId, { pasarela, api_key, sec
     throw new ErrorApp('PASARELA_DUPLICADA', 'Ya existe una credencial para esta pasarela en este condominio.', 400);
   }
 
-  const apiKeyEncriptada = encriptar(api_key);
-  const secretKeyEncriptada = secret_key ? encriptar(secret_key) : null;
+  const apiKeyEncriptada = cifrar(api_key);
+  const secretKeyEncriptada = secret_key ? cifrar(secret_key) : null;
 
   const credencial = await pasarelasRepo.crear({
     condominioId,
@@ -76,13 +77,3 @@ export const cambiarEstado = async (pasarelaId, { activo }) => {
     created_at: actualizada.created_at
   };
 };
-
-function encriptar(texto) {
-  const clave = process.env.ENCRYPTION_KEY || 'clave-temporal-para-desarrollo';
-  let resultado = '';
-  for (let i = 0; i < texto.length; i++) {
-    const charCode = texto.charCodeAt(i) ^ clave.charCodeAt(i % clave.length);
-    resultado += String.fromCharCode(charCode);
-  }
-  return Buffer.from(resultado, 'utf-8').toString('base64');
-}
