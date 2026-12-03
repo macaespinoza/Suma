@@ -27,6 +27,8 @@ firebase-service-account.json
 *-firebase-adminsdk-*.json
 
 # --- Logs ---
+*.log
+logs/
 npm-debug.log*
 pnpm-debug.log*
 yarn-debug.log*
